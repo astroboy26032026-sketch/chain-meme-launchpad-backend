@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "wallet": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+    "role": "user",
+    "createdAt": "2024-01-10T08:00:00.000Z",
+    "points": 15000,
+    "tickets": 25,
+    "claimableSol": 1.5,
+    "unclaimedSol": 0.3
+  },
+  {
+    "id": 2,
+    "wallet": "7kbnvuGBxxj8AG9qp8Scn56muWGaRaFqxg1FsRp3PaFT",
+    "role": "user",
+    "createdAt": "2024-02-05T10:00:00.000Z",
+    "points": 8500,
+    "tickets": 12,
+    "claimableSol": 0.8,
+    "unclaimedSol": 0.1
+  },
+  {
+    "id": 3,
+    "wallet": "3Kd5rjiLkRhPMFJwCyBdug2ahEfGBbEPta6K6EWtnbaR",
+    "role": "admin",
+    "createdAt": "2024-01-01T00:00:00.000Z",
+    "points": 50000,
+    "tickets": 100,
+    "claimableSol": 5.0,
+    "unclaimedSol": 1.2
+  }
+]

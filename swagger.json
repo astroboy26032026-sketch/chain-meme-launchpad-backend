@@ -1,0 +1,1071 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "CosmoX - Mock API",
+    "description": "Mock API server cho CosmoX frontend. Tất cả data là giả lập, lưu trong file JSON.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    { "url": "http://localhost:3001", "description": "Local Mock Server" }
+  ],
+  "tags": [
+    { "name": "Auth", "description": "Xác thực wallet" },
+    { "name": "Token", "description": "Thông tin token, search, price, liquidity, trades, holders" },
+    { "name": "Token Create", "description": "Tạo token mới (draft, finalize, mint)" },
+    { "name": "Trading", "description": "Mua/bán token, preview, submit signature" },
+    { "name": "Chat", "description": "Chat room theo token" },
+    { "name": "Points", "description": "Hệ thống điểm thưởng" },
+    { "name": "Reward", "description": "Quay thưởng, claim SOL" },
+    { "name": "Leaderboard", "description": "Bảng xếp hạng token" },
+    { "name": "Ports (Legacy)", "description": "API cũ - getAllTokens, volume, count" },
+    { "name": "Wallet", "description": "Lịch sử giao dịch ví" },
+    { "name": "Other", "description": "Upload IPFS, health check" }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["Other"],
+        "summary": "Health check",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "status": { "type": "string" }, "timestamp": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
+    "/auth/wallet/challenge": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Tạo challenge để xác thực wallet",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["wallet"],
+                "properties": {
+                  "wallet": { "type": "string", "example": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" },
+                  "ref": { "type": "string", "example": "" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Challenge created",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "nonce": { "type": "string" }, "expiresInSeconds": { "type": "number" }, "challenge": { "type": "string" }, "domain": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
+    "/auth/wallet/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Đăng nhập bằng wallet signature",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["wallet", "signature"],
+                "properties": {
+                  "wallet": { "type": "string", "example": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" },
+                  "signature": { "type": "string", "example": "mock_signature_abc123" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login thành công, trả về access_token",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "access_token": { "type": "string" }, "token_type": { "type": "string" }, "isNewUser": { "type": "boolean" }, "userProfile": { "type": "object", "properties": { "walletAddress": { "type": "string" }, "createdAt": { "type": "string" } } }, "expiresInSec": { "type": "number" } } } } }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Lấy thông tin user đang đăng nhập",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "User info",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "wallet": { "type": "string" }, "role": { "type": "string" }, "id": { "type": "number" }, "authenticated": { "type": "boolean" }, "address": { "type": "string" }, "expiresInSec": { "type": "number" } } } } }
+          },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Refresh token",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Token mới",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "jwt": { "type": "string" }, "expiresInSec": { "type": "number" } } } } }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Đăng xuất",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } } } }
+          }
+        }
+      }
+    },
+    "/token/search": {
+      "get": {
+        "tags": ["Token"],
+        "summary": "Tìm kiếm token với bộ lọc",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" }, "description": "Từ khóa tìm kiếm (name, symbol, address)" },
+          { "name": "category", "in": "query", "schema": { "type": "string", "enum": ["trending", "marketcap", "new", "finalized", "pre-active", "all"] }, "description": "Danh mục lọc" },
+          { "name": "includeNsfw", "in": "query", "schema": { "type": "boolean", "default": false }, "description": "Bao gồm token NSFW" },
+          { "name": "mcapMin", "in": "query", "schema": { "type": "number" }, "description": "Market cap tối thiểu" },
+          { "name": "mcapMax", "in": "query", "schema": { "type": "number" }, "description": "Market cap tối đa" },
+          { "name": "volMin", "in": "query", "schema": { "type": "number" }, "description": "Volume 24h tối thiểu" },
+          { "name": "volMax", "in": "query", "schema": { "type": "number" }, "description": "Volume 24h tối đa" },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20, "minimum": 1, "maximum": 50 }, "description": "Số lượng kết quả" },
+          { "name": "cursor", "in": "query", "schema": { "type": "string" }, "description": "Cursor phân trang" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Danh sách token",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Token" } }, "nextCursor": { "type": "string", "nullable": true } } } } }
+          }
+        }
+      }
+    },
+    "/token/info": {
+      "get": {
+        "tags": ["Token"],
+        "summary": "Thông tin chi tiết token",
+        "parameters": [
+          { "name": "address", "in": "query", "required": true, "schema": { "type": "string", "example": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" }, "description": "Địa chỉ token" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Token info",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TokenInfo" } } }
+          },
+          "404": { "description": "Token not found" }
+        }
+      }
+    },
+    "/token/price": {
+      "get": {
+        "tags": ["Token"],
+        "summary": "Giá token + chart data",
+        "parameters": [
+          { "name": "address", "in": "query", "required": true, "schema": { "type": "string", "example": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" }, "description": "Địa chỉ token" },
+          { "name": "timeframe", "in": "query", "schema": { "type": "string", "enum": ["1m", "5m", "15m", "1h", "4h", "1d"], "default": "5m" }, "description": "Khung thời gian chart" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Price + chart",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "tokenAddress": { "type": "string" }, "price": { "type": "number" }, "priceSource": { "type": "string" }, "timeframe": { "type": "string" }, "chart": { "type": "array", "items": { "type": "object", "properties": { "timestamp": { "type": "string" }, "price": { "type": "number" } } } } } } } }
+          }
+        }
+      }
+    },
+    "/token/liquidity": {
+      "get": {
+        "tags": ["Token"],
+        "summary": "Thông tin liquidity + events",
+        "parameters": [
+          { "name": "address", "in": "query", "required": true, "schema": { "type": "string", "example": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" }, "description": "Địa chỉ token" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Liquidity info",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "tokenAddress": { "type": "string" }, "isCurveFinished": { "type": "boolean" }, "reserveBalance": { "type": "number" }, "totalVolume": { "type": "number" }, "events": { "type": "array", "items": { "type": "object", "properties": { "type": { "type": "string" }, "from": { "type": "string" }, "solAmount": { "type": "number" }, "tokenAmount": { "type": "number" }, "price": { "type": "number" }, "timestamp": { "type": "string" } } } } } } } }
+          }
+        }
+      }
+    },
+    "/token/trades": {
+      "get": {
+        "tags": ["Token"],
+        "summary": "Lịch sử giao dịch token",
+        "parameters": [
+          { "name": "address", "in": "query", "required": true, "schema": { "type": "string", "example": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" }, "description": "Địa chỉ token" },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 50, "maximum": 200 } },
+          { "name": "cursor", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trades list",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "tokenAddress": { "type": "string" }, "nextCursor": { "type": "string", "nullable": true }, "trades": { "type": "array", "items": { "$ref": "#/components/schemas/Trade" } } } } } }
+          }
+        }
+      }
+    },
+    "/token/holders": {
+      "get": {
+        "tags": ["Token"],
+        "summary": "Danh sách holder của token",
+        "parameters": [
+          { "name": "address", "in": "query", "required": true, "schema": { "type": "string", "example": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" }, "description": "Địa chỉ token" },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 50, "maximum": 200 } },
+          { "name": "cursor", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Holders list",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "tokenAddress": { "type": "string" }, "totalHolders": { "type": "number" }, "nextCursor": { "type": "string", "nullable": true }, "holders": { "type": "array", "items": { "type": "object", "properties": { "walletAddress": { "type": "string" }, "balance": { "type": "number" }, "percentShare": { "type": "number" }, "lastTransaction": { "type": "string", "nullable": true } } } } } } } }
+          }
+        }
+      }
+    },
+    "/token/addresses": {
+      "get": {
+        "tags": ["Token"],
+        "summary": "Lấy tất cả địa chỉ token",
+        "responses": {
+          "200": {
+            "description": "Mảng địa chỉ token",
+            "content": { "application/json": { "schema": { "type": "array", "items": { "type": "string" } } } }
+          }
+        }
+      }
+    },
+    "/token/by-creator": {
+      "get": {
+        "tags": ["Token"],
+        "summary": "Token theo creator address",
+        "parameters": [
+          { "name": "creator", "in": "query", "required": true, "schema": { "type": "string", "example": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tokens by creator",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "tokens": { "type": "array", "items": { "$ref": "#/components/schemas/Token" } }, "totalPages": { "type": "number" } } } } }
+          }
+        }
+      }
+    },
+    "/token/upload-image": {
+      "post": {
+        "tags": ["Token Create"],
+        "summary": "Upload ảnh token lên IPFS (mock)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["image"],
+                "properties": {
+                  "image": { "type": "string", "example": "data:image/png;base64,iVBORw0KGgo=", "description": "Base64 image" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upload thành công",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "imageUrl": { "type": "string" }, "ipfsUri": { "type": "string" }, "note": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
+    "/token/create/draft": {
+      "post": {
+        "tags": ["Token Create"],
+        "summary": "Tạo token draft",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "symbol", "imageUrl"],
+                "properties": {
+                  "name": { "type": "string", "example": "My Token" },
+                  "symbol": { "type": "string", "example": "MYTKN" },
+                  "description": { "type": "string", "example": "A cool new token" },
+                  "imageUrl": { "type": "string", "example": "https://example.com/logo.png" },
+                  "isNSFW": { "type": "boolean", "default": false },
+                  "socials": { "type": "object", "properties": { "twitter": { "type": "string" }, "telegram": { "type": "string" }, "website": { "type": "string" }, "discord": { "type": "string" } } }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Draft created",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "draftId": { "type": "string" }, "status": { "type": "string" }, "expiresAt": { "type": "string" }, "note": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
+    "/token/create/preview-buy": {
+      "post": {
+        "tags": ["Token Create"],
+        "summary": "Preview initial buy cho draft token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["draftId", "amountSol"],
+                "properties": {
+                  "draftId": { "type": "string", "example": "paste-draft-id-here" },
+                  "amountSol": { "type": "number", "example": 1.5 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview result",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "amountSol": { "type": "number" }, "estimatedTokens": { "type": "number" }, "price": { "type": "number" }, "note": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
+    "/token/create/finalize": {
+      "post": {
+        "tags": ["Token Create"],
+        "summary": "Finalize tạo token (tạo on-chain mock)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["draftId"],
+                "properties": {
+                  "draftId": { "type": "string", "example": "paste-draft-id-here" },
+                  "initialBuySol": { "type": "number", "example": 0.5 },
+                  "decimals": { "type": "integer", "example": 9 },
+                  "curveType": { "type": "integer", "example": 0 },
+                  "basePriceLamports": { "type": "integer", "example": 1000 },
+                  "slopeLamports": { "type": "integer", "example": 100 },
+                  "bondingCurveSupply": { "type": "string", "example": "1000000000" },
+                  "graduateTargetLamports": { "type": "string", "example": "100000000000" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Token created",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "tokenAddress": { "type": "string" }, "marketAddress": { "type": "string" }, "txId": { "type": "string" }, "createdAt": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
+    "/api/v1/tokens/prepare-mint": {
+      "post": {
+        "tags": ["Token Create"],
+        "summary": "Prepare mint transaction",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["symbol", "name"],
+                "properties": {
+                  "seed": { "type": "string", "example": "random-seed" },
+                  "decimals": { "type": "integer", "example": 9 },
+                  "initialAmount": { "type": "string", "example": "1000000000" },
+                  "symbol": { "type": "string", "example": "MYTKN" },
+                  "name": { "type": "string", "example": "My Token" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Mint prepared",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "mint": { "type": "string" }, "ata": { "type": "string" }, "txBase64": { "type": "string" }, "symbol": { "type": "string" }, "name": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
+    "/api/v1/tokens/confirm": {
+      "post": {
+        "tags": ["Token Create"],
+        "summary": "Confirm token mint",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["mint"],
+                "properties": {
+                  "mint": { "type": "string", "example": "MockMintAddress123" },
+                  "symbol": { "type": "string", "example": "MYTKN" },
+                  "name": { "type": "string", "example": "My Token" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmed",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" }, "token": { "type": "object", "properties": { "mint": { "type": "string" }, "symbol": { "type": "string" }, "name": { "type": "string" }, "creator": { "type": "string" }, "status": { "type": "string" }, "createdAt": { "type": "string" } } } } } } }
+          }
+        }
+      }
+    },
+    "/trading/buy": {
+      "post": {
+        "tags": ["Trading"],
+        "summary": "Mua token",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tokenAddress"],
+                "properties": {
+                  "tokenAddress": { "type": "string", "example": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" },
+                  "amountInSol": { "type": "string", "example": "1000000000", "description": "Lamports" },
+                  "amountInToken": { "type": "string", "description": "Smallest units (chọn 1 trong 2)" },
+                  "slippageBps": { "type": "integer", "example": 100, "description": "Slippage (basis points)" },
+                  "referrer": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Buy transaction prepared",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TradingResponse" } } }
+          }
+        }
+      }
+    },
+    "/trading/sell": {
+      "post": {
+        "tags": ["Trading"],
+        "summary": "Bán token",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tokenAddress", "amountInToken"],
+                "properties": {
+                  "tokenAddress": { "type": "string", "example": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" },
+                  "amountInToken": { "type": "string", "example": "50000" },
+                  "slippageBps": { "type": "integer", "example": 100 },
+                  "referrer": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sell transaction prepared",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TradingResponse" } } }
+          }
+        }
+      }
+    },
+    "/trading/preview-buy": {
+      "post": {
+        "tags": ["Trading"],
+        "summary": "Preview mua token (xem trước số lượng)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tokenAddress", "amountSol"],
+                "properties": {
+                  "tokenAddress": { "type": "string", "example": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" },
+                  "amountSol": { "type": "number", "example": 1.5 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview result",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "tokenAddress": { "type": "string" }, "amountSol": { "type": "number" }, "estimatedTokens": { "type": "number" }, "price": { "type": "number" }, "quoteLamports": { "type": "string" }, "feeLamports": { "type": "string" }, "totalSol": { "type": "number" }, "firstBuyFeeSol": { "type": "number" }, "isFirstBuy": { "type": "boolean" } } } } }
+          }
+        }
+      }
+    },
+    "/trading/preview-sell": {
+      "post": {
+        "tags": ["Trading"],
+        "summary": "Preview bán token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tokenAddress", "amountInToken"],
+                "properties": {
+                  "tokenAddress": { "type": "string", "example": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" },
+                  "amountInToken": { "type": "number", "example": 50000 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview result",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "tokenAddress": { "type": "string" }, "amountInToken": { "type": "number" }, "estimatedSol": { "type": "number" }, "lamportsOut": { "type": "string" }, "price": { "type": "number" } } } } }
+          }
+        }
+      }
+    },
+    "/trading/submit-signature/{id}": {
+      "post": {
+        "tags": ["Trading"],
+        "summary": "Submit transaction signature",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Transaction ID" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["id", "txSignature"],
+                "properties": {
+                  "id": { "type": "string", "example": "tx-id-here" },
+                  "txSignature": { "type": "string", "example": "mock_signature_abc" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signature submitted",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "transactionId": { "type": "string" }, "signature": { "type": "string" }, "status": { "type": "string" }, "message": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
+    "/trading/status/{id}": {
+      "get": {
+        "tags": ["Trading"],
+        "summary": "Kiểm tra trạng thái giao dịch",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Transaction ID" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transaction status",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "transactionId": { "type": "string" }, "status": { "type": "string", "enum": ["PENDING", "SUBMITTED", "CONFIRMED", "FAILED"] }, "signature": { "type": "string" }, "error": { "type": "string", "nullable": true }, "updatedAt": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
+    "/chat/messages": {
+      "get": {
+        "tags": ["Chat"],
+        "summary": "Lấy tin nhắn chat của token",
+        "parameters": [
+          { "name": "tokenAddress", "in": "query", "required": true, "schema": { "type": "string", "example": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 30, "maximum": 100 } },
+          { "name": "cursor", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Messages list",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "tokenAddress": { "type": "string" }, "nextCursor": { "type": "string", "nullable": true }, "messages": { "type": "array", "items": { "type": "object", "properties": { "messageId": { "type": "string" }, "walletAddress": { "type": "string" }, "message": { "type": "string" }, "timestamp": { "type": "string" } } } } } } } }
+          }
+        }
+      }
+    },
+    "/chat/write": {
+      "post": {
+        "tags": ["Chat"],
+        "summary": "Gửi tin nhắn chat (lưu vào file JSON)",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tokenAddress", "walletAddress", "message"],
+                "properties": {
+                  "tokenAddress": { "type": "string", "example": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" },
+                  "walletAddress": { "type": "string", "example": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" },
+                  "message": { "type": "string", "example": "Hello from Swagger!" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Message saved",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "messageId": { "type": "string" }, "tokenAddress": { "type": "string" }, "walletAddress": { "type": "string" }, "message": { "type": "string" }, "timestamp": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
+    "/points/overview": {
+      "get": {
+        "tags": ["Points"],
+        "summary": "Tổng quan điểm thưởng",
+        "parameters": [
+          { "name": "walletAddress", "in": "query", "required": true, "schema": { "type": "string", "example": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Points overview",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "points": { "type": "number" }, "tickets": { "type": "number" } } } } }
+          }
+        }
+      }
+    },
+    "/points/view": {
+      "get": {
+        "tags": ["Points"],
+        "summary": "Xem rank/tier hiện tại",
+        "parameters": [
+          { "name": "walletAddress", "in": "query", "required": true, "schema": { "type": "string", "example": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rank info",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "rank": { "type": "object", "properties": { "current": { "type": "string" }, "next": { "type": "string" }, "currentVolume": { "type": "number" }, "nextRankVolume": { "type": "number" }, "remainingVolume": { "type": "number" }, "progressPercent": { "type": "number" } } } } } } }
+          }
+        }
+      }
+    },
+    "/points/history": {
+      "get": {
+        "tags": ["Points"],
+        "summary": "Lịch sử nhận điểm",
+        "parameters": [
+          { "name": "walletAddress", "in": "query", "required": true, "schema": { "type": "string", "example": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Points history",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "type": "object", "properties": { "type": { "type": "string" }, "points": { "type": "number" }, "timestamp": { "type": "string" } } } } } } } }
+          }
+        }
+      }
+    },
+    "/reward/info": {
+      "get": {
+        "tags": ["Reward"],
+        "summary": "Thông tin reward của wallet",
+        "parameters": [
+          { "name": "walletAddress", "in": "query", "required": true, "schema": { "type": "string", "example": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reward info",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "walletAddress": { "type": "string" }, "tickets": { "type": "number" }, "points": { "type": "number" }, "claimableSol": { "type": "number" }, "unclaimedSol": { "type": "number" }, "cooldownUntil": { "type": "string" }, "recentSpins": { "type": "array", "items": { "type": "object" } }, "convertConfig": { "type": "object" } } } } }
+          }
+        }
+      }
+    },
+    "/reward/claim": {
+      "post": {
+        "tags": ["Reward"],
+        "summary": "Claim SOL thưởng",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["walletAddress"],
+                "properties": {
+                  "walletAddress": { "type": "string", "example": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Claim result",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "claimedSol": { "type": "number" }, "claimableSol": { "type": "number" }, "transaction": { "type": "string", "nullable": true }, "message": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
+    "/reward/convert": {
+      "post": {
+        "tags": ["Reward"],
+        "summary": "Đổi points thành tickets",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["walletAddress", "tickets", "mode"],
+                "properties": {
+                  "walletAddress": { "type": "string", "example": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" },
+                  "tickets": { "type": "number", "example": 5 },
+                  "mode": { "type": "string", "enum": ["exact", "all"], "example": "exact" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Convert result",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "ticketsAdded": { "type": "number" }, "ticketsTotal": { "type": "number" }, "pointsLeft": { "type": "number" } } } } }
+          }
+        }
+      }
+    },
+    "/reward/marquee": {
+      "get": {
+        "tags": ["Reward"],
+        "summary": "Danh sách người thắng gần đây (marquee)",
+        "responses": {
+          "200": {
+            "description": "Winners marquee",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "type": "object", "properties": { "userId": { "type": "string" }, "payoutSol": { "type": "number" }, "timeAgo": { "type": "string" } } } } } } } }
+          }
+        }
+      }
+    },
+    "/reward/spin-config": {
+      "get": {
+        "tags": ["Reward"],
+        "summary": "Cấu hình vòng quay thưởng",
+        "responses": {
+          "200": {
+            "description": "Spin config",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "reels": { "type": "number" }, "symbols": { "type": "array", "items": { "type": "string" } }, "multiplier": { "type": "object" }, "rule": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
+    "/reward/spin": {
+      "post": {
+        "tags": ["Reward"],
+        "summary": "Quay vòng quay thưởng (tốn 1 ticket)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["walletAddress"],
+                "properties": {
+                  "walletAddress": { "type": "string", "example": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Spin result",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "result": { "type": "array", "items": { "type": "string" } }, "payoutSol": { "type": "number" }, "ticketsLeft": { "type": "number" }, "claimableSol": { "type": "number" }, "cooldownUntil": { "type": "string" } } } } }
+          }
+        }
+      }
+    },
+    "/leaderboard/top": {
+      "get": {
+        "tags": ["Leaderboard"],
+        "summary": "Top token theo market cap",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 3, "maximum": 10 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Top tokens",
+            "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/LeaderboardItem" } } } }
+          }
+        }
+      }
+    },
+    "/leaderboard/list": {
+      "get": {
+        "tags": ["Leaderboard"],
+        "summary": "Bảng xếp hạng token",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 50, "maximum": 200 } },
+          { "name": "sort", "in": "query", "schema": { "type": "string", "enum": ["marketCap", "volume24h"], "default": "marketCap" } },
+          { "name": "order", "in": "query", "schema": { "type": "string", "enum": ["asc", "desc"], "default": "desc" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Leaderboard list",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/LeaderboardItem" } } } } } }
+          }
+        }
+      }
+    },
+    "/ports/getAllTokens": {
+      "get": {
+        "tags": ["Ports (Legacy)"],
+        "summary": "Lấy tất cả token (phân trang)",
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "pageSize", "in": "query", "schema": { "type": "integer", "default": 13 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated tokens",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "tokens": { "type": "array", "items": { "$ref": "#/components/schemas/Token" } }, "data": { "type": "array", "items": { "$ref": "#/components/schemas/Token" } }, "totalCount": { "type": "number" }, "currentPage": { "type": "number" }, "totalPages": { "type": "number" } } } } }
+          }
+        }
+      }
+    },
+    "/ports/getAllTokensWithoutLiquidity": {
+      "get": {
+        "tags": ["Ports (Legacy)"],
+        "summary": "Token chưa có liquidity",
+        "responses": {
+          "200": {
+            "description": "Tokens without liquidity",
+            "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Token" } } } }
+          }
+        }
+      }
+    },
+    "/ports/getTotalVolume": {
+      "get": {
+        "tags": ["Ports (Legacy)"],
+        "summary": "Tổng volume giao dịch",
+        "responses": {
+          "200": {
+            "description": "Total volume",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "totalVolume": { "type": "number" } } } } }
+          }
+        }
+      }
+    },
+    "/ports/getVolumeRange": {
+      "get": {
+        "tags": ["Ports (Legacy)"],
+        "summary": "Volume theo khoảng thời gian",
+        "parameters": [
+          { "name": "hours", "in": "query", "schema": { "type": "number", "default": 24 }, "description": "Số giờ" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Volume range",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "totalVolume": { "type": "number" } } } } }
+          }
+        }
+      }
+    },
+    "/ports/getTotalTokenCount": {
+      "get": {
+        "tags": ["Ports (Legacy)"],
+        "summary": "Tổng số token",
+        "responses": {
+          "200": {
+            "description": "Token count",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "totalTokens": { "type": "number" } } } } }
+          }
+        }
+      }
+    },
+    "/ports/getRecentTokens": {
+      "get": {
+        "tags": ["Ports (Legacy)"],
+        "summary": "Token mới tạo gần đây",
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "pageSize", "in": "query", "schema": { "type": "integer", "default": 20 } },
+          { "name": "hours", "in": "query", "schema": { "type": "number", "default": 24 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recent tokens",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "tokens": { "type": "array", "items": { "$ref": "#/components/schemas/Token" } }, "totalCount": { "type": "number" }, "totalPages": { "type": "number" } } } } }
+          }
+        }
+      }
+    },
+    "/wallet/transactions": {
+      "get": {
+        "tags": ["Wallet"],
+        "summary": "Lịch sử giao dịch của ví",
+        "parameters": [
+          { "name": "address", "in": "query", "required": true, "schema": { "type": "string", "example": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Wallet transactions",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "transactions": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "type": { "type": "string" }, "senderAddress": { "type": "string" }, "recipientAddress": { "type": "string" }, "ethAmount": { "type": "string" }, "tokenAmount": { "type": "string" }, "tokenPrice": { "type": "string" }, "txHash": { "type": "string" }, "timestamp": { "type": "string" } } } }, "totalPages": { "type": "number" } } } } }
+          }
+        }
+      }
+    },
+    "/upload-to-ipfs": {
+      "post": {
+        "tags": ["Other"],
+        "summary": "Upload file lên IPFS (mock)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": { "type": "string", "example": "base64-data-here" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upload result",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "ipfsUri": { "type": "string" }, "url": { "type": "string" } } } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Lấy token từ POST /auth/wallet/login → access_token"
+      }
+    },
+    "schemas": {
+      "Token": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "chainId": { "type": "number" },
+          "address": { "type": "string" },
+          "creatorAddress": { "type": "string" },
+          "name": { "type": "string" },
+          "symbol": { "type": "string" },
+          "logo": { "type": "string" },
+          "description": { "type": "string" },
+          "createdAt": { "type": "string" },
+          "updatedAt": { "type": "string" },
+          "website": { "type": "string" },
+          "telegram": { "type": "string" },
+          "discord": { "type": "string" },
+          "twitter": { "type": "string" },
+          "youtube": { "type": "string" },
+          "marketCap": { "type": "number" },
+          "priceUsd": { "type": "number" },
+          "volume24h": { "type": "number" },
+          "status": { "type": "string" },
+          "isNSFW": { "type": "boolean" },
+          "progressDex": { "type": "number" }
+        }
+      },
+      "TokenInfo": {
+        "type": "object",
+        "properties": {
+          "address": { "type": "string" },
+          "name": { "type": "string" },
+          "symbol": { "type": "string" },
+          "logo": { "type": "string" },
+          "description": { "type": "string" },
+          "creatorAddress": { "type": "string" },
+          "marketCap": { "type": "number" },
+          "supply": { "type": "number" },
+          "liquidity": { "type": "number" },
+          "volume24h": { "type": "number" },
+          "holders": { "type": "number" },
+          "createdAt": { "type": "string" },
+          "bondingCurveStatus": { "type": "string" },
+          "progressDex": { "type": "number" }
+        }
+      },
+      "Trade": {
+        "type": "object",
+        "properties": {
+          "publicKey": { "type": "string" },
+          "isBuy": { "type": "boolean" },
+          "time": { "type": "number" },
+          "price": { "type": "string" },
+          "amount": { "type": "number" },
+          "totalUsd": { "type": "string" },
+          "signature": { "type": "string" },
+          "solAmount": { "type": "number" }
+        }
+      },
+      "TradingResponse": {
+        "type": "object",
+        "properties": {
+          "tokenAddress": { "type": "string" },
+          "txBase64": { "type": "string" },
+          "transactionId": { "type": "string" },
+          "executionPrice": { "type": "number" },
+          "slippageBps": { "type": "number" },
+          "feePlatform": { "type": "number" },
+          "feeReferral": { "type": "number" },
+          "tracking": {
+            "type": "object",
+            "properties": {
+              "submitSignatureEndpoint": { "type": "string" },
+              "statusEndpoint": { "type": "string" },
+              "statusBySignatureEndpoint": { "type": "string" }
+            }
+          }
+        }
+      },
+      "LeaderboardItem": {
+        "type": "object",
+        "properties": {
+          "rank": { "type": "number" },
+          "tokenAddress": { "type": "string" },
+          "name": { "type": "string" },
+          "symbol": { "type": "string" },
+          "creatorAddress": { "type": "string" },
+          "marketCap": { "type": "number" },
+          "marketCapChange24h": { "type": "number" },
+          "volume24h": { "type": "number" },
+          "logo": { "type": "string" }
+        }
+      }
+    }
+  }
+}
