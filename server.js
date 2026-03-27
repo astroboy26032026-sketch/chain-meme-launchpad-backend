@@ -12,10 +12,10 @@ const PORT = process.env.PORT || 3001;
 // =====================
 const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(',')
-  : ['http://localhost:3000', 'http://localhost:3001', 'http://127.0.0.1:3000'];
+  : null; // null = allow all origins in dev/demo mode
 
 app.use(cors({
-  origin: ALLOWED_ORIGINS,
+  origin: ALLOWED_ORIGINS || true,
   credentials: true,
   allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
 }));

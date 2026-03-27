@@ -38,50 +38,128 @@ Server runs at `http://localhost:3001` by default.
 | `ALLOWED_ORIGINS` | `http://localhost:3000,...` | Comma-separated CORS origins |
 | `DOMAIN` | `localhost` | Domain returned in auth challenge |
 
+## Push to GitHub
+
+### Step 1 - Create GitHub Repository
+
+1. Go to [github.com/new](https://github.com/new)
+2. **Repository name:** `cosmox-mock-api`
+3. **Visibility:** Public (required for Render free plan) or Private
+4. **DO NOT** check "Add a README" (we already have one)
+5. Click **Create repository**
+
+### Step 2 - Push Code
+
+```bash
+cd mock-api-server
+
+# Initialize git
+git init
+git branch -M main
+
+# Add all files
+git add .
+
+# Commit
+git commit -m "Initial commit - CosmoX Mock API Server"
+
+# Connect to GitHub (replace with your repo URL)
+git remote add origin https://github.com/<your-username>/cosmox-mock-api.git
+
+# Push
+git push -u origin main
+```
+
+> After push, verify on GitHub that `node_modules/` is NOT included (`.gitignore` handles this).
+
+---
+
 ## Deploy on Render
 
-### Step 1 - Create Web Service
+### Step 1 - Create Render Account
 
-1. Go to [render.com](https://render.com) > **New** > **Web Service**
-2. Connect your GitHub repo
-3. Configure:
+1. Go to [render.com](https://render.com)
+2. Click **Get Started for Free**
+3. Sign up with **GitHub** (recommended - auto-connects your repos)
+
+### Step 2 - Create Web Service
+
+1. From Render Dashboard, click **New +** > **Web Service**
+2. Select **Build and deploy from a Git repository** > **Next**
+3. Find `cosmox-mock-api` in the repo list > Click **Connect**
+
+### Step 3 - Configure Service
+
+Fill in these settings:
 
 | Field | Value |
 |-------|-------|
 | **Name** | `cosmox-mock-api` |
+| **Region** | Singapore (Southeast Asia) or nearest to you |
+| **Branch** | `main` |
 | **Runtime** | `Node` |
 | **Build Command** | `npm install` |
 | **Start Command** | `npm start` |
-| **Plan** | Free |
+| **Instance Type** | Free |
 
-### Step 2 - Set Environment Variables
+### Step 4 - Set Environment Variables
 
-In Render dashboard > **Environment**:
+Scroll down to **Environment Variables** section, click **Add Environment Variable**:
 
-```
-ALLOWED_ORIGINS=https://your-frontend-domain.com,http://localhost:3000
-DOMAIN=cosmox-mock-api.onrender.com
-```
+| Key | Value |
+|-----|-------|
+| `ALLOWED_ORIGINS` | `https://your-frontend-domain.com,http://localhost:3000` |
+| `DOMAIN` | `cosmox-mock-api.onrender.com` |
 
-> `PORT` is automatically set by Render, no need to add it.
+> `PORT` is automatically set by Render - do NOT add it manually.
+>
+> `ALLOWED_ORIGINS` - Update later when you have the frontend URL.
 
-### Step 3 - Deploy
+### Step 5 - Deploy
 
-Click **Deploy**. Wait for build to finish. Your API will be live at:
+1. Click **Create Web Service**
+2. Render will automatically:
+   - Clone your repo
+   - Run `npm install`
+   - Run `npm start`
+3. Wait 2-3 minutes for build to complete
+4. Status changes to **Live** = deploy successful
 
+Your API is now live at:
 ```
 https://cosmox-mock-api.onrender.com
 ```
 
-### Step 4 - Verify
+### Step 6 - Verify Deployment
+
+Open these URLs in browser to verify:
+
+| URL | Expected |
+|-----|----------|
+| `https://cosmox-mock-api.onrender.com/health` | `{"status":"ok","timestamp":"..."}` |
+| `https://cosmox-mock-api.onrender.com/api-docs` | Swagger UI page |
+| `https://cosmox-mock-api.onrender.com/token/search` | Token list JSON |
+
+### Auto Deploy
+
+Every time you push to `main` branch, Render automatically redeploys:
 
 ```bash
-# Health check
-curl https://cosmox-mock-api.onrender.com/health
-
-# Swagger docs
-# Open in browser: https://cosmox-mock-api.onrender.com/api-docs
+# Make changes, then:
+git add .
+git commit -m "Update something"
+git push
+# Render auto-deploys in ~2 minutes
 ```
+
+### Troubleshooting
+
+| Issue | Solution |
+|-------|----------|
+| Build failed | Check Render logs > **Events** tab |
+| CORS error on frontend | Update `ALLOWED_ORIGINS` env var with your frontend URL |
+| Server sleeping (free plan) | Free plan sleeps after 15 min inactive. First request takes ~30s to wake up |
+| 502 Bad Gateway | Check **Logs** tab for errors. Make sure `npm start` works locally first |
 
 ## API Endpoints
 

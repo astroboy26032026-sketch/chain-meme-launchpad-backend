@@ -121,20 +121,33 @@ router.get('/price', (req, res) => {
   const basePrice = Number(token.priceUsd) || 0.001;
   const isGraduated = token.status === 'GRADUATED';
 
-  // Generate chart data
+  // Generate realistic chart data with multiple points per candle bucket
   const chart = [];
   const now = Date.now();
-  const intervals = { '1m': 60, '5m': 60, '15m': 48, '1h': 24, '4h': 24, '1d': 30 };
+  const candleCounts = { '1m': 60, '5m': 60, '15m': 48, '1h': 24, '4h': 24, '1d': 30 };
   const stepMs = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000, '4h': 14400000, '1d': 86400000 };
-  const count = intervals[timeframe] || 60;
+  const candleCount = candleCounts[timeframe] || 60;
   const step = stepMs[timeframe] || 300000;
+  const pointsPerCandle = 4; // generate multiple points per bucket so buildOhlcv creates proper OHLC
 
-  for (let i = count; i >= 0; i--) {
-    const variation = 1 + (Math.random() - 0.5) * 0.1;
-    chart.push({
-      timestamp: new Date(now - i * step).toISOString(),
-      price: basePrice * variation,
-    });
+  // Use seeded walk so price is continuous (not random jumps)
+  let price = basePrice * (0.7 + Math.random() * 0.3); // start from a lower base
+  const volatility = 0.02; // 2% per step
+
+  for (let i = candleCount; i >= 0; i--) {
+    const candleStart = now - i * step;
+    for (let j = 0; j < pointsPerCandle; j++) {
+      // Random walk: price changes continuously
+      const change = (Math.random() - 0.48) * volatility; // slight upward bias
+      price = price * (1 + change);
+      price = Math.max(price, basePrice * 0.1); // floor at 10% of base
+
+      const pointTime = candleStart + (j * step) / pointsPerCandle;
+      chart.push({
+        timestamp: new Date(pointTime).toISOString(),
+        price: +price.toPrecision(8),
+      });
+    }
   }
 
   res.json({
